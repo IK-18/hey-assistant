@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from assistant.windows_com import com_initialized
+
 logger = logging.getLogger("hey_ik.perception.notifications")
 
 FILETIME_EPOCH = datetime(1601, 1, 1, tzinfo=timezone.utc)
@@ -235,14 +237,16 @@ def _read_winrt_notifications(limit: int = 12) -> list[AppNotification]:
         return items
 
     try:
-        return asyncio.run(_load())
-    except RuntimeError:
-        # Already inside an event loop (rare for the tray app).
-        loop = asyncio.new_event_loop()
-        try:
-            return loop.run_until_complete(_load())
-        finally:
-            loop.close()
+        with com_initialized():
+            try:
+                return asyncio.run(_load())
+            except RuntimeError:
+                # Already inside an event loop (rare for the tray app).
+                loop = asyncio.new_event_loop()
+                try:
+                    return loop.run_until_complete(_load())
+                finally:
+                    loop.close()
     except Exception as exc:
         logger.info("WinRT notification read failed: %s", exc)
         return []

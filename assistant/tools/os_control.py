@@ -8,6 +8,8 @@ import subprocess
 import sys
 from typing import Callable
 
+from assistant.windows_com import uiautomation_ready
+
 logger = logging.getLogger("hey_ik.tools.os_control")
 
 VK_VOLUME_MUTE = 0xAD
@@ -81,23 +83,24 @@ def _window_action(action: str, title: str = "", actor: Callable | None = None) 
     if not _is_windows():
         return f"I would {action} the window {title}.".strip()
     try:
-        import uiautomation as auto
-
-        if action == "switch":
-            window = auto.WindowControl(searchDepth=1, SubName=title) if title else auto.GetForegroundControl()
-            if window and window.Exists(1, 0.2):
-                window.SetActive()
-                return f"Switched to {window.Name or title}."
-            return f"I could not find a window called {title}."
-        window = auto.GetForegroundControl()
-        if window is None:
-            return "I could not find the current window."
-        if action == "close":
-            window.GetWindowPattern().Close()
-            return "I closed that window."
-        if action == "minimize":
-            window.Minimize()
-            return "I minimized that window."
+        with uiautomation_ready() as auto:
+            if auto is None:
+                return "I could not control that window."
+            if action == "switch":
+                window = auto.WindowControl(searchDepth=1, SubName=title) if title else auto.GetForegroundControl()
+                if window and window.Exists(1, 0.2):
+                    window.SetActive()
+                    return f"Switched to {window.Name or title}."
+                return f"I could not find a window called {title}."
+            window = auto.GetForegroundControl()
+            if window is None:
+                return "I could not find the current window."
+            if action == "close":
+                window.GetWindowPattern().Close()
+                return "I closed that window."
+            if action == "minimize":
+                window.Minimize()
+                return "I minimized that window."
     except Exception as exc:
         logger.warning("Window action %s failed: %s", action, exc)
         return "I could not control that window."
@@ -119,15 +122,16 @@ def scroll(direction: str = "down", actor: Callable | None = None) -> str:
     if not _is_windows():
         return f"Scrolling {direction}."
     try:
-        import uiautomation as auto
-
-        if direction in {"down", "page down"}:
-            auto.WheelDown(wheelTimes=4)
-        elif direction in {"up", "page up"}:
-            auto.WheelUp(wheelTimes=4)
-        else:
-            auto.WheelDown(wheelTimes=4)
-        return f"Scrolled {direction}."
+        with uiautomation_ready() as auto:
+            if auto is None:
+                return "I could not scroll."
+            if direction in {"down", "page down"}:
+                auto.WheelDown(wheelTimes=4)
+            elif direction in {"up", "page up"}:
+                auto.WheelUp(wheelTimes=4)
+            else:
+                auto.WheelDown(wheelTimes=4)
+            return f"Scrolled {direction}."
     except Exception as exc:
         logger.warning("Scroll failed: %s", exc)
         return "I could not scroll."
@@ -181,10 +185,11 @@ def send_shortcut(keys: str, actor: Callable | None = None) -> str:
     if not _is_windows():
         return f"Shortcut {keys}."
     try:
-        import uiautomation as auto
-
-        auto.SendKeys(keys)
-        return "Done."
+        with uiautomation_ready() as auto:
+            if auto is None:
+                return "I could not send that shortcut."
+            auto.SendKeys(keys)
+            return "Done."
     except Exception as exc:
         logger.warning("Shortcut failed: %s", exc)
         return "I could not send that shortcut."
@@ -196,10 +201,11 @@ def type_text(text: str, actor: Callable | None = None) -> str:
     if not _is_windows():
         return "Typed the text."
     try:
-        import uiautomation as auto
-
-        auto.SendKeys(text, waitTime=0.02)
-        return "I typed that in."
+        with uiautomation_ready() as auto:
+            if auto is None:
+                return "I could not type that."
+            auto.SendKeys(text, waitTime=0.02)
+            return "I typed that in."
     except Exception as exc:
         logger.warning("Typing failed: %s", exc)
         return "I could not type that."

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from assistant.tools.documents import DocumentReadError, preview_document, read_document
+from assistant.windows_com import com_initialized
 
 logger = logging.getLogger("hey_ik.tools.files")
 
@@ -105,24 +106,25 @@ def search_windows_index(query: str, max_results: int = 12) -> list[FileMatch]:
     try:
         import win32com.client  # type: ignore
 
-        connection = win32com.client.Dispatch("ADODB.Connection")
-        recordset = win32com.client.Dispatch("ADODB.Recordset")
-        connection.Open("Provider=Search.CollatorDSO;Extended Properties='Application=Windows';")
-        safe = query.replace("'", "''")
-        sql = (
-            "SELECT TOP {limit} System.ItemPathDisplay FROM SYSTEMINDEX "
-            "WHERE System.FileName LIKE '%{query}%' OR CONTAINS(System.FileName, '\"{query}\"')"
-        ).format(limit=max_results, query=safe)
-        recordset.Open(sql, connection)
-        matches: list[FileMatch] = []
-        while not recordset.EOF and len(matches) < max_results:
-            value = recordset.Fields.Item("System.ItemPathDisplay").Value
-            if value:
-                matches.append(_stat_match(Path(str(value))))
-            recordset.MoveNext()
-        recordset.Close()
-        connection.Close()
-        return matches
+        with com_initialized():
+            connection = win32com.client.Dispatch("ADODB.Connection")
+            recordset = win32com.client.Dispatch("ADODB.Recordset")
+            connection.Open("Provider=Search.CollatorDSO;Extended Properties='Application=Windows';")
+            safe = query.replace("'", "''")
+            sql = (
+                "SELECT TOP {limit} System.ItemPathDisplay FROM SYSTEMINDEX "
+                "WHERE System.FileName LIKE '%{query}%' OR CONTAINS(System.FileName, '\"{query}\"')"
+            ).format(limit=max_results, query=safe)
+            recordset.Open(sql, connection)
+            matches: list[FileMatch] = []
+            while not recordset.EOF and len(matches) < max_results:
+                value = recordset.Fields.Item("System.ItemPathDisplay").Value
+                if value:
+                    matches.append(_stat_match(Path(str(value))))
+                recordset.MoveNext()
+            recordset.Close()
+            connection.Close()
+            return matches
     except Exception as exc:
         logger.info("Windows Search fallback failed: %s", exc)
         return []

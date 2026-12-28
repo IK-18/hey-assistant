@@ -166,6 +166,10 @@ whatsapp:
   prefer_desktop: true
   web_url: "https://web.whatsapp.com"
 
+ui:
+  # Large high-contrast Listening / Thinking / Speaking banner. Does not steal focus.
+  status_overlay_enabled: true
+
 logging:
   level: INFO
   max_bytes: 1048576
