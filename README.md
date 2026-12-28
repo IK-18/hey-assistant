@@ -2,7 +2,7 @@
 
 Hey IK is a calm, on-demand co-pilot for a low-vision older adult on **Windows 10 (64-bit, version 1809 or newer)** and **Windows 11**. It does not use Windows 11-only APIs.
 
-Say **"Hey IK"**, wait for the soft chime, then speak naturally:
+Say **"Hey IK"**, wait for the soft chime, then speak naturally. A large high-contrast banner at the top of the screen shows **Listening...**, **Thinking...**, or **Speaking...** without taking keyboard focus from Gmail, Word, or WhatsApp:
 
 - "What's on my screen?"
 - "Do I have any notifications?"
@@ -166,6 +166,7 @@ Useful knobs:
 - `stt.provider`: `groq` (free default), or optional `openai` / `deepgram`. Groq sends a Nigerian English prompt hint.
 - `llm.text_chain` / `llm.vision_chain`: ordered OpenAI-compatible fallbacks (`base_url`, `api_key_env`, `model`).
 - `wake_word.sensitivity`: raise toward `0.7` if it misses "Hey IK"; lower toward `0.4` if it wakes too often.
+- `ui.status_overlay_enabled`: `true` by default. Set `false` to hide the on-screen Listening / Thinking / Speaking banner.
 - `privacy.blocklist`: extra window-title words that should pause screenshots and typing.
 
 ---
@@ -225,6 +226,7 @@ The installer:
 | Reply saying I'll call him at 6 | Drafts the message, reads it back, waits for **yes** / **send it** / **go ahead** |
 | Stop / Quiet | Cuts speech immediately |
 | F9 | Starts listening without the wake word |
+| Tray → Listen now | Same as F9; the status banner appears on screen |
 
 Sending email or WhatsApp, deleting a file, submitting a form, and clicking Buy / Pay / Confirm always pause for a spoken confirmation. Anything other than a clear yes cancels.
 
@@ -265,6 +267,8 @@ Windows-only packages (`uiautomation`, `winsdk`, Porcupine) are optional for tes
 assistant/
   main.py              Tray icon and session loop
   config.py            settings.yaml + .env
+  windows_com.py       COM / UIAutomation init for worker threads
+  ui/status_overlay.py High-contrast Listening / Thinking / Speaking banner
   audio/               Wake word, VAD recorder, STT, TTS, Stop interrupt
   perception/          Screenshots, UI Automation, Windows 10/11 notifications
   tools/               Apps, files, email, WhatsApp, tiered clicking
@@ -296,6 +300,8 @@ Logs: `%APPDATA%\HeyIKAssistant\logs\hey_ik.log` (no screenshots or secrets)
 - **Email login failed:** use an App Password, not the normal mailbox password.
 - **Notifications empty:** Windows 10 may deny WinRT access to unpackaged apps. The database fallback still works if `%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db` is readable.
 - **Logs:** tray icon → Open logs.
+- **What's on my screen / UI Automation fails with CoInitialize:** the installed app initializes COM on each voice-session thread. If a source checkout still logs `Can not load UIAutomationCore.dll`, update to this build. Windows 10 already includes UI Automation; the XP KB971513 note in that error does not apply.
+- **Status banner missing:** confirm `ui.status_overlay_enabled: true` in `%APPDATA%\HeyIKAssistant\settings.yaml`.
 
 ---
 

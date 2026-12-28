@@ -170,6 +170,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     },
     "favorites": {"contacts": [], "apps": {}},
     "whatsapp": {"prefer_desktop": True, "web_url": "https://web.whatsapp.com"},
+    "ui": {"status_overlay_enabled": True},
     "logging": {"level": "INFO", "max_bytes": 1048576, "backup_count": 5},
 }
 
@@ -306,6 +307,10 @@ class Settings:
     def privacy_blocklist(self) -> list[str]:
         items = self.get("privacy", "blocklist", default=[]) or []
         return [str(item).lower() for item in items]
+
+    @property
+    def status_overlay_enabled(self) -> bool:
+        return bool(self.get("ui", "status_overlay_enabled", default=True))
 
     @property
     def privacy_pause_message(self) -> str:

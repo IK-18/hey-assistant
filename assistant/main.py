@@ -17,6 +17,8 @@ from assistant.audio.wake import WakeWordListener
 from assistant.config import load_settings
 from assistant.logging_setup import setup_logging
 from assistant.paths import assets_dir, ensure_user_dirs, is_windows, logs_dir, user_data_dir
+from assistant.ui.status_overlay import STATE_LISTENING, STATE_SPEAKING, STATE_THINKING, create_status_overlay
+from assistant.windows_com import com_initialized
 
 logger = logging.getLogger("hey_ik.main")
 
@@ -50,19 +52,28 @@ class AssistantApp:
             recorder=self.recorder,
         )
         self.orchestrator = Orchestrator(self.settings)
+        self.overlay = create_status_overlay(enabled=self.settings.status_overlay_enabled)
         self._busy = threading.Lock()
         self._stop = threading.Event()
+        self._in_session = False
         self.wake: WakeWordListener | None = None
         self.icon = None
 
     def speak(self, text: str) -> None:
-        self.player.speak(text, allow_interrupt=True)
+        self.overlay.show(STATE_SPEAKING)
+        try:
+            self.player.speak(text, allow_interrupt=True)
+        finally:
+            if not self._in_session:
+                self.overlay.hide()
 
     def listen_once(self) -> str:
+        self.overlay.show(STATE_LISTENING)
         wav = self.recorder.record()
         if not wav:
             return ""
         try:
+            self.overlay.show(STATE_THINKING)
             return self.transcriber.transcribe(wav)
         except Exception as exc:
             logger.warning("STT failed: %s", exc)
@@ -83,24 +94,34 @@ class AssistantApp:
             float(self.settings.get("audio", "thinking_cue_after_seconds", default=1.5) or 1.5),
             play_tick,
         )
+        self._in_session = True
+        errored = False
         try:
-            play_chime()
-            cue_timer.start()
-            transcript = self.listen_once()
-            cue_timer.cancel()
-            if not transcript:
-                self.speak("I did not hear anything.")
-                return
-            logger.info("Heard (%s): %s", source, transcript)
-            self.orchestrator.handle(transcript, speak=self.speak, listen=self.listen_once)
+            with com_initialized():
+                self.overlay.show(STATE_LISTENING)
+                play_chime()
+                cue_timer.start()
+                transcript = self.listen_once()
+                cue_timer.cancel()
+                if not transcript:
+                    self.speak("I did not hear anything.")
+                    return
+                logger.info("Heard (%s): %s", source, transcript)
+                self.overlay.show(STATE_THINKING)
+                self.orchestrator.handle(transcript, speak=self.speak, listen=self.listen_once)
         except Exception:
+            errored = True
             logger.exception("Session failed")
             try:
                 self.speak("Something went wrong. Please try again.")
             except Exception:
                 pass
+            self.overlay.notice("Something went wrong. Please try again.")
         finally:
             cue_timer.cancel()
+            self._in_session = False
+            if not errored:
+                self.overlay.hide()
             self._busy.release()
             logger.info("Session finished in %.1fs", time.time() - started)
 
@@ -138,6 +159,7 @@ class AssistantApp:
         if self.wake:
             self.wake.stop()
         self.player.stop()
+        self.overlay.stop()
         if self.icon is not None:
             self.icon.stop()
 
@@ -159,6 +181,7 @@ class AssistantApp:
             pystray.MenuItem("Quit", lambda: self.stop()),
         )
         self.icon = pystray.Icon("HeyIK", image, "Hey IK", menu)
+        self.overlay.start()
         self.start_wake()
         self.speak("Hey IK is ready. Say Hey IK when you need me.")
         self.icon.run()
@@ -186,6 +209,8 @@ def self_test() -> int:
     from assistant.perception.notifications import parse_toast_xml
     from assistant.tools.documents import read_document
     from assistant.tools.email_tool import PRESETS
+    from assistant.ui.status_overlay import create_status_overlay
+    from assistant.windows_com import com_initialized, uiautomation_ready
 
     assert is_explicit_confirmation("yes")
     assert "gmail" in PRESETS
@@ -197,6 +222,15 @@ def self_test() -> int:
     assert settings.get("stt", "chain")[0]["model"] == "whisper-large-v3-turbo"
     assert settings.get("llm", "text_chain")[0]["model"] == "openai/gpt-oss-120b"
     assert settings.get("llm", "vision_chain")[0]["model"] == "qwen/qwen3.8-27b"
+    assert settings.status_overlay_enabled is True
+    overlay = create_status_overlay(enabled=False)
+    overlay.start()
+    overlay.show("listening")
+    overlay.hide()
+    overlay.stop()
+    with com_initialized():
+        with uiautomation_ready() as auto:
+            _ = auto
     _ = read_document
     print("Hey IK self-test passed.")
     return 0

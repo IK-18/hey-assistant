@@ -9,6 +9,7 @@ from typing import Callable
 from assistant.perception.notifications import AppNotification, get_recent_notifications
 from assistant.perception.ui_tree import WindowSnapshot, read_active_window
 from assistant.tools.os_control import open_app
+from assistant.windows_com import uiautomation_ready
 
 logger = logging.getLogger("hey_ik.tools.whatsapp")
 
@@ -74,16 +75,17 @@ class WhatsAppHelper:
         if self.ui_actor is not None:
             return self.ui_actor("open_chat", contact)
         try:
-            import uiautomation as auto
-
-            search = auto.EditControl(searchDepth=12, Name="Search input textbox")
-            if not search.Exists(1, 0.2):
-                search = auto.EditControl(searchDepth=12, SubName="Search")
-            if search.Exists(1, 0.2):
-                search.Click()
-                search.SendKeys("{Ctrl}a" + contact)
-                auto.SendKeys("{Enter}")
-                return f"Opening the chat with {contact}."
+            with uiautomation_ready() as auto:
+                if auto is None:
+                    raise RuntimeError("UI Automation is unavailable.")
+                search = auto.EditControl(searchDepth=12, Name="Search input textbox")
+                if not search.Exists(1, 0.2):
+                    search = auto.EditControl(searchDepth=12, SubName="Search")
+                if search.Exists(1, 0.2):
+                    search.Click()
+                    search.SendKeys("{Ctrl}a" + contact)
+                    auto.SendKeys("{Enter}")
+                    return f"Opening the chat with {contact}."
         except Exception as exc:
             logger.info("WhatsApp UI Automation chat open failed: %s", exc)
         if self.vision_click is not None:
@@ -98,22 +100,23 @@ class WhatsAppHelper:
             self.ui_actor("type", message)
             return self.draft
         try:
-            import uiautomation as auto
-
-            box = auto.EditControl(searchDepth=14, SubName="Type a message")
-            if not box.Exists(1, 0.2):
-                box = auto.EditControl(searchDepth=14, Name="Type a message")
-            if box.Exists(1, 0.2):
-                box.Click()
-                box.SendKeys(message)
+            with uiautomation_ready() as auto:
+                if auto is None:
+                    raise RuntimeError("UI Automation is unavailable.")
+                box = auto.EditControl(searchDepth=14, SubName="Type a message")
+                if not box.Exists(1, 0.2):
+                    box = auto.EditControl(searchDepth=14, Name="Type a message")
+                if box.Exists(1, 0.2):
+                    box.Click()
+                    box.SendKeys(message)
         except Exception as exc:
             logger.info("WhatsApp compose box not found via UI Automation: %s", exc)
             if self.vision_click is not None:
                 self.vision_click("compose")
                 try:
-                    import uiautomation as auto
-
-                    auto.SendKeys(message)
+                    with uiautomation_ready() as auto:
+                        if auto is not None:
+                            auto.SendKeys(message)
                 except Exception:
                     pass
         return self.draft
@@ -127,9 +130,10 @@ class WhatsAppHelper:
             self.draft = None
             return f"Sent the WhatsApp message to {contact}."
         try:
-            import uiautomation as auto
-
-            auto.SendKeys("{Enter}")
+            with uiautomation_ready() as auto:
+                if auto is None:
+                    raise RuntimeError("UI Automation is unavailable.")
+                auto.SendKeys("{Enter}")
         except Exception as exc:
             logger.warning("WhatsApp send failed: %s", exc)
             return "I could not send the WhatsApp message."

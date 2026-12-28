@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 from assistant.agent.safety import is_stop_interrupt
+from assistant.windows_com import com_initialized
 
 logger = logging.getLogger("hey_ik.audio.tts")
 
@@ -162,21 +163,25 @@ class SpeechPlayer:
         try:
             import pyttsx3
 
-            engine = pyttsx3.init()
-            engine.setProperty("rate", self.sapi_rate)
-            engine.say(text)
-            engine.startLoop(False)
-            while True:
-                if self._stop.is_set():
-                    engine.stop()
-                    break
-                still = engine.iterate()
-                if still is False:
-                    break
-                time.sleep(0.05)
-            try:
-                engine.endLoop()
-            except Exception:
-                pass
+            with com_initialized():
+                self._speak_sapi_engine(pyttsx3, text)
         except Exception as exc:
             logger.error("Offline TTS failed: %s", exc)
+
+    def _speak_sapi_engine(self, pyttsx3, text: str) -> None:
+        engine = pyttsx3.init()
+        engine.setProperty("rate", self.sapi_rate)
+        engine.say(text)
+        engine.startLoop(False)
+        while True:
+            if self._stop.is_set():
+                engine.stop()
+                break
+            still = engine.iterate()
+            if still is False:
+                break
+            time.sleep(0.05)
+        try:
+            engine.endLoop()
+        except Exception:
+            pass

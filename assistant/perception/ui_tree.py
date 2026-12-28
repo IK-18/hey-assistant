@@ -7,13 +7,9 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from assistant.agent.safety import PrivacyContext
+from assistant.windows_com import uiautomation_ready
 
 logger = logging.getLogger("hey_ik.perception.ui_tree")
-
-try:
-    import uiautomation as auto
-except Exception:  # pragma: no cover - not installed on Linux CI
-    auto = None
 
 
 @dataclass
@@ -96,75 +92,76 @@ def _is_password(control: Any) -> bool:
 def read_active_window(walker: Callable[[], WindowSnapshot] | None = None, max_controls: int = 40) -> WindowSnapshot:
     if walker is not None:
         return walker()
-    if auto is None:
-        return WindowSnapshot(title="", visible_text="")
     try:
-        window = auto.GetForegroundControl()
-        if window is None:
-            return WindowSnapshot()
-        title = _safe_name(window)
-        process_name = ""
-        try:
-            process_name = str(window.ProcessId)
-        except Exception:
+        with uiautomation_ready() as auto:
+            if auto is None:
+                return WindowSnapshot(title="", visible_text="")
+            window = auto.GetForegroundControl()
+            if window is None:
+                return WindowSnapshot()
+            title = _safe_name(window)
             process_name = ""
+            try:
+                process_name = str(window.ProcessId)
+            except Exception:
+                process_name = ""
 
-        focused_name = ""
-        focused_type = ""
-        focused_is_password = False
-        try:
-            focused = auto.GetFocusedControl()
-            if focused is not None:
-                focused_name = _safe_name(focused)
-                focused_type = _control_type(focused)
-                focused_is_password = _is_password(focused)
-        except Exception:
-            pass
+            focused_name = ""
+            focused_type = ""
+            focused_is_password = False
+            try:
+                focused = auto.GetFocusedControl()
+                if focused is not None:
+                    focused_name = _safe_name(focused)
+                    focused_type = _control_type(focused)
+                    focused_is_password = _is_password(focused)
+            except Exception:
+                pass
 
-        controls: list[ControlInfo] = []
-        texts: list[str] = []
-        try:
-            for control, _depth in auto.WalkControl(window, maxDepth=6):
-                if len(controls) >= max_controls:
-                    break
-                name = _safe_name(control)
-                ctype = _control_type(control)
-                password = _is_password(control)
-                value = ""
-                if not password:
-                    try:
-                        value = str(control.GetValuePattern().Value or "")
-                    except Exception:
-                        value = ""
-                if name or value:
-                    controls.append(
-                        ControlInfo(
-                            name=name,
-                            control_type=ctype,
-                            value="" if password else value,
-                            is_password=password,
-                        )
-                    )
+            controls: list[ControlInfo] = []
+            texts: list[str] = []
+            try:
+                for control, _depth in auto.WalkControl(window, maxDepth=6):
+                    if len(controls) >= max_controls:
+                        break
+                    name = _safe_name(control)
+                    ctype = _control_type(control)
+                    password = _is_password(control)
+                    value = ""
                     if not password:
-                        texts.append(name or value)
-        except Exception as exc:
-            logger.debug("UI walk failed: %s", exc)
+                        try:
+                            value = str(control.GetValuePattern().Value or "")
+                        except Exception:
+                            value = ""
+                    if name or value:
+                        controls.append(
+                            ControlInfo(
+                                name=name,
+                                control_type=ctype,
+                                value="" if password else value,
+                                is_password=password,
+                            )
+                        )
+                        if not password:
+                            texts.append(name or value)
+            except Exception as exc:
+                logger.debug("UI walk failed: %s", exc)
 
-        url = ""
-        lowered = title.lower()
-        if "chrome" in lowered or "edge" in lowered or "firefox" in lowered:
-            url = title
+            url = ""
+            lowered = title.lower()
+            if "chrome" in lowered or "edge" in lowered or "firefox" in lowered:
+                url = title
 
-        return WindowSnapshot(
-            title=title,
-            process_name=process_name,
-            url=url,
-            focused_name=focused_name,
-            focused_type=focused_type,
-            focused_is_password=focused_is_password,
-            controls=controls,
-            visible_text=" ".join(texts)[:1500],
-        )
+            return WindowSnapshot(
+                title=title,
+                process_name=process_name,
+                url=url,
+                focused_name=focused_name,
+                focused_type=focused_type,
+                focused_is_password=focused_is_password,
+                controls=controls,
+                visible_text=" ".join(texts)[:1500],
+            )
     except Exception as exc:
         logger.warning("UI Automation read failed: %s", exc)
         return WindowSnapshot()
