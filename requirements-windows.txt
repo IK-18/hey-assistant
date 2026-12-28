@@ -1,0 +1,9 @@
+# Windows-only packages. Install on the target PC / GitHub windows-latest runner.
+-r requirements.txt
+uiautomation>=2.0.18
+pywin32>=306
+comtypes>=1.4.1
+winsdk>=1.0.0b10
+pvporcupine>=3.0.2
+openwakeword>=0.6.0
+pyinstaller>=6.6.0

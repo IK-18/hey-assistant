@@ -1,0 +1,172 @@
+# Hey IK assistant settings.
+# Installed copies read this from %APPDATA%\HeyIKAssistant\settings.yaml
+# so upgrades never wipe your preferences.
+#
+# Default setup is 100% free: Groq + OpenRouter. No credit card required.
+# Optional paid providers (OpenAI, Gemini AI Studio) can be added to the
+# chains below by inserting another base_url / api_key_env / model block.
+
+wake_word:
+  phrase: "Hey IK"
+  # porcupine | openwakeword | hotkey
+  engine: porcupine
+  sensitivity: 0.55
+  porcupine_model: hey_ik.ppn
+  openwakeword_model: hey_ik.onnx
+  # Optional physical fallback for noisy rooms. F9 is unused by most apps.
+  hotkey: f9
+  hotkey_enabled: true
+
+voice:
+  tts_engine: edge-tts
+  edge_voice: en-NG-AbeoNeural
+  # Used only if edge-tts cannot reach the internet. Windows SAPI5, $0.
+  fallback: pyttsx3
+  rate: "+0%"
+  volume: "+0%"
+  speaking_rate_sapi: 175
+
+stt:
+  # groq (free default) | openai | deepgram
+  provider: groq
+  openai_model: gpt-4o-mini-transcribe
+  deepgram_model: nova-2
+  language: en
+  prompt_hint: "Nigerian English. The speaker may say Hey IK, Stop, Quiet, yes, send it, or go ahead."
+  # Free Groq Whisper: turbo first, then large-v3 if turbo is rate-limited.
+  chain:
+    - name: groq-whisper-turbo
+      base_url: "https://api.groq.com/openai/v1"
+      api_key_env: GROQ_API_KEY
+      model: whisper-large-v3-turbo
+    - name: groq-whisper-v3
+      base_url: "https://api.groq.com/openai/v1"
+      api_key_env: GROQ_API_KEY
+      model: whisper-large-v3
+
+llm:
+  max_tool_rounds: 6
+  temperature: 0.3
+  # Keep vision screenshots small so Groq's free 8K TPM limit is not exceeded.
+  vision_max_width: 768
+  # Commands that do not need a screenshot: email, files, app launch.
+  text_chain:
+    - name: groq-gpt-oss-120b
+      base_url: "https://api.groq.com/openai/v1"
+      api_key_env: GROQ_API_KEY
+      model: openai/gpt-oss-120b
+    - name: groq-qwen3.8-27b
+      base_url: "https://api.groq.com/openai/v1"
+      api_key_env: GROQ_API_KEY
+      model: qwen/qwen3.8-27b
+    - name: openrouter-glm-5.3-free
+      base_url: "https://openrouter.ai/api/v1"
+      api_key_env: OPENROUTER_API_KEY
+      model: z-ai/glm-5.3:free
+    - name: openrouter-free
+      base_url: "https://openrouter.ai/api/v1"
+      api_key_env: OPENROUTER_API_KEY
+      model: openrouter/free
+    # Optional paid / AI Studio entries — uncomment and add the matching key:
+    # - name: gemini-ai-studio
+    #   base_url: "https://generativelanguage.googleapis.com/v1beta/openai/"
+    #   api_key_env: GEMINI_API_KEY
+    #   model: gemini-2.5-flash
+    # - name: openai
+    #   base_url: "https://api.openai.com/v1"
+    #   api_key_env: OPENAI_API_KEY
+    #   model: gpt-4o-mini
+  # Screen summary and visual clicks. Only one resized image is sent.
+  vision_chain:
+    - name: groq-qwen3.8-27b-vision
+      base_url: "https://api.groq.com/openai/v1"
+      api_key_env: GROQ_API_KEY
+      model: qwen/qwen3.8-27b
+    - name: openrouter-nemotron-vl-free
+      base_url: "https://openrouter.ai/api/v1"
+      api_key_env: OPENROUTER_API_KEY
+      model: nvidia/nemotron-3.5-super-vl:free
+    - name: openrouter-gemma-4-free
+      base_url: "https://openrouter.ai/api/v1"
+      api_key_env: OPENROUTER_API_KEY
+      model: google/gemma-4-31b-it:free
+    - name: openrouter-free-vision
+      base_url: "https://openrouter.ai/api/v1"
+      api_key_env: OPENROUTER_API_KEY
+      model: openrouter/free
+    # Optional:
+    # - name: gemini-ai-studio-vision
+    #   base_url: "https://generativelanguage.googleapis.com/v1beta/openai/"
+    #   api_key_env: GEMINI_API_KEY
+    #   model: gemini-2.5-flash
+    # - name: openai-vision
+    #   base_url: "https://api.openai.com/v1"
+    #   api_key_env: OPENAI_API_KEY
+    #   model: gpt-4o-mini
+
+audio:
+  sample_rate: 16000
+  max_record_seconds: 18
+  silence_ms: 900
+  vad_threshold: 0.5
+  thinking_cue_after_seconds: 1.5
+
+email:
+  accounts:
+    - name: Gmail
+      preset: gmail
+      username_env: GMAIL_ADDRESS
+      password_env: GMAIL_APP_PASSWORD
+    - name: Yahoo
+      preset: yahoo
+      username_env: YAHOO_ADDRESS
+      password_env: YAHOO_APP_PASSWORD
+
+privacy:
+  pause_message: "This looks like a banking or password screen, so I'm pausing for your privacy."
+  blocklist:
+    - bank
+    - banking
+    - chase
+    - wellsfargo
+    - paypal
+    - password
+    - passwd
+    - 1password
+    - lastpass
+    - bitwarden
+    - keepass
+    - dashlane
+    - user account control
+    - windows security
+    - credential
+    - sign in to your account
+    - online banking
+
+files:
+  everything_cli: es.exe
+  max_results: 12
+  search_folders:
+    - Desktop
+    - Documents
+    - Downloads
+    - Pictures
+
+favorites:
+  contacts: []
+  apps:
+    chrome: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+    edge: "msedge"
+    whatsapp: "whatsapp:"
+    notepad: "notepad.exe"
+    calculator: "calc.exe"
+    explorer: "explorer.exe"
+
+whatsapp:
+  prefer_desktop: true
+  web_url: "https://web.whatsapp.com"
+
+logging:
+  level: INFO
+  max_bytes: 1048576
+  backup_count: 5

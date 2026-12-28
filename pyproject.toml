@@ -1,0 +1,18 @@
+[project]
+name = "hey-ik-assistant"
+version = "1.0.0"
+description = "Hey IK — hands-free Windows voice assistant for low-vision use"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "IK" }]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
+
+[tool.setuptools.packages.find]
+include = ["assistant*"]
